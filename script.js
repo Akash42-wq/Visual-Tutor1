@@ -167,8 +167,49 @@ function updateShape(shape) {
   }, 1200);
 }
 
+// light up ONE box or cell: a glowing amber ring floats just outside it (only one ring at a time; the item itself is not changed)
+function highlightShape(shape) {
+  canvas.querySelectorAll("rect.hl-ring").forEach(function (r) { r.remove(); });   // the old ring goes away first
+  let target = null;
+  canvas.querySelectorAll("g.shape").forEach(function (g) {
+    if (g.dataset.x === String(shape.x) && g.dataset.y === String(shape.y)) target = g;   // same place = same item
+  });
+  if (!target) return;                                   // that item is not on the board: do nothing
+  const rect = target.querySelector("rect");
+  if (!rect) return;
+  const gap = 6;                                         // the ring sits this far outside the item
+  const ring = document.createElementNS(SVG_NS, "rect");
+  ring.setAttribute("class", "hl-ring");                 // not inside a .shape, so the normal shape style does not touch it
+  ring.setAttribute("x", Number(rect.getAttribute("x")) - gap);
+  ring.setAttribute("y", Number(rect.getAttribute("y")) - gap);
+  ring.setAttribute("width", Number(rect.getAttribute("width")) + gap * 2);
+  ring.setAttribute("height", Number(rect.getAttribute("height")) + gap * 2);
+  ring.setAttribute("rx", 14);                           // rounded corners
+  ring.style.fill = "none";                              // no tint: a tint made the blue box look grey
+  ring.style.stroke = "#ff9f1c";                         // amber: stands out from the blue boxes and the navy outlines
+  ring.style.strokeWidth = "4px";
+  ring.style.pointerEvents = "none";                     // the ring never blocks clicks
+  ring.style.transformBox = "fill-box";                  // scale around the ring's own center, not the canvas corner
+  ring.style.transformOrigin = "center";
+  ring.style.filter = "drop-shadow(0 0 6px rgba(255, 159, 28, 0.9))";   // soft glow
+  canvas.appendChild(ring);                              // added last = drawn on top of neighbouring cells
+  ring.animate([{ opacity: 0, transform: "scale(0.9)" }, { opacity: 1, transform: "scale(1)" }],
+               { duration: 250, easing: "ease-out" });   // it pops in softly
+  ring.animate([{ opacity: 1 }, { opacity: 0.45 }, { opacity: 1 }],
+               { duration: 800, delay: 250, iterations: 2 });   // then breathes twice and stays steady
+}
+
+// fade the ring away (called when the sentence that pointed at the item has ended)
+function clearHighlight() {
+  canvas.querySelectorAll("rect.hl-ring").forEach(function (ring) {
+    const fade = ring.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: "forwards" });
+    fade.onfinish = function () { ring.remove(); };
+  });
+}
+
 // fade out ONE box or cell that is on the board (used when a row is replaced by a row of another size)
 function removeShape(shape) {
+  canvas.querySelectorAll("rect.hl-ring").forEach(function (r) { r.remove(); });   // a ring must not be left floating over removed cells
   canvas.querySelectorAll("g.shape").forEach(function (g) {
     if (g.dataset.x === String(shape.x) && g.dataset.y === String(shape.y)) {
       g.classList.add("leaving");                        // CSS fades it out
@@ -197,6 +238,8 @@ function drawShapes(allShapes, run) {
         drawArrow(shape);
       } else if (shape.kind === "update") {
         updateShape(shape);
+      } else if (shape.kind === "highlight") {
+        highlightShape(shape);
       } else if (shape.kind === "curve") {
         drawCurve(shape);
       } else if (shape.kind === "cell") {
@@ -273,21 +316,30 @@ function stopTalking() {
 // =====================================================
 let voice = null;                       // the voice we picked
 
-// choose the best English voice the browser has, in this order:
-// 1. "Natural" Indian English  2. "Natural" any English  3. Indian English
-// 4. Google English  5. any English
+// choose a male, non-Indian English voice, in this order:
+// 1. a "Natural" male voice (Edge)  2. any male English voice (Chrome / Windows)  3. any non-Indian English voice  4. anything English
+// (the browser does not tell the gender, so male voices are found by their names)
+const MALE_NAMES = ["Guy", "Christopher", "Eric", "Roger", "Andrew", "Brian", "Davis", "Steffan", "Ryan",
+                    "Thomas", "Liam", "William", "Mitchell", "David", "Mark", "George", "Male"];   // best first
 function pickVoice() {
   const all = window.speechSynthesis.getVoices();
   function isEnglish(v) { return v.lang.startsWith("en"); }
+  function isIndian(v) { return /en[-_]IN/i.test(v.lang) || v.name.includes("India"); }
   function isNatural(v) { return v.name.includes("Natural"); }
-  voice = all.find(function (v) { return v.lang === "en-IN" && isNatural(v); })
-       || all.find(function (v) { return isEnglish(v) && isNatural(v); })
-       || all.find(function (v) { return v.lang === "en-IN"; })
-       || all.find(function (v) { return isEnglish(v) && v.name.includes("Google"); })
-       || all.find(isEnglish)
+  function isMale(v) {
+    return MALE_NAMES.some(function (n) { return new RegExp("\\b" + n + "\\b").test(v.name); });
+  }
+  function rank(v) { return MALE_NAMES.findIndex(function (n) { return new RegExp("\\b" + n + "\\b").test(v.name); }); }
+  const good = all.filter(function (v) { return isEnglish(v) && !isIndian(v); });   // English, but never Indian
+  const males = good.filter(isMale).sort(function (a, b) { return rank(a) - rank(b); });   // best name first
+  voice = males.find(isNatural)                          // 1. a Natural male voice
+       || males[0]                                       // 2. any male voice
+       || good.find(isNatural)                           // 3. a Natural voice (may be female: no male found)
+       || good[0]                                        // 4. any non-Indian English voice
+       || all.find(isEnglish)                            // 5. last resort: any English voice
        || null;
   if (voice) {
-    console.log("Robot voice:", voice.name);   // press F12 > Console to see which voice was picked
+    console.log("Robot voice:", voice.name, isMale(voice) ? "(male)" : "(NO male voice found, using this one)");   // F12 > Console
   }
 }
 if ("speechSynthesis" in window) {
@@ -419,6 +471,7 @@ function showBeat(beats, i, run) {
     if (picture) {
       removePicture(picture, pictureBoard);   // the picture fades out when its sentence ends
     }
+    clearHighlight();                         // the ring fades out too: its sentence is over
     showBeat(beats, i + 1, run);
   }
 

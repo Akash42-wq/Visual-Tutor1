@@ -328,6 +328,19 @@ def layout(draws, slots=None):
                 result.append(ops)
             prev_center = None
             continue
+        if d["action"] == "highlight":                  # mark ONE item: nothing is drawn or redrawn, the item just lights up
+            spot = None                                 # the (x, y) of the item to mark
+            if d["row"] is not None:                    # aimed at a grid cell
+                if grid_cells is not None and d["row"] < len(grid_cells) and d["col"] < len(grid_cells[0]):
+                    spot = grid_cells[d["row"]][d["col"]]
+            else:                                       # aimed at item "at" of the latest row or stack (same pick as change)
+                fits = [g for g in groups if d["at"] < len(g)]
+                real = [g for g in fits if len(g) > 1]
+                pick = (real or fits)[-1:]
+                if pick:
+                    spot = pick[0][d["at"]]
+            result.append([{"kind": "highlight", "x": spot["x"], "y": spot["y"]}] if spot else [])   # nothing to mark = draws nothing
+            continue
         if d["action"] == "change" and d.get("row") is not None:     # change ONE cell of the grid
             if grid_cells is not None and d["row"] < len(grid_cells) and d["col"] < len(grid_cells[0]):
                 target = grid_cells[d["row"]][d["col"]]

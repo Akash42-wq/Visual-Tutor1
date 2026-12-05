@@ -48,7 +48,8 @@ SYSTEM_PROMPT = (
     '{"action": "cycle", "labels": [...]} (3-5 steps of a real loop, once, last leads back to first); '
     '{"action": "types", "label": "PARENT", "labels": [...]} (2-5 real kinds; more: split over two drawings); '
     '{"action": "change", "at": N, "label": "NEW"} (item N, from 0, of the latest row or stack); '
-    '{"action": "change", "row": R, "col": C, "label": "NEW"} (that grid cell, from 0). '
+    '{"action": "change", "row": R, "col": C, "label": "NEW"} (that grid cell, from 0); '
+    '{"action": "highlight", "at": N} or {"action": "highlight", "row": R, "col": C} (point at the item you explain; changes nothing). '
     'Add "arrow": true to point from the previous drawing (not for rows). '
     "Labels: 1 or 2 words from the topic."
 )
