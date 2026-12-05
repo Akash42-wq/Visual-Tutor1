@@ -15,3 +15,6 @@ tts_cache/
 
 # helper tools, backups and source pictures (not needed to run)
 helper/
+
+# research data from video analysis
+dataset/

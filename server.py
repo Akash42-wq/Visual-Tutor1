@@ -36,12 +36,11 @@ SYSTEM_PROMPT = (
     "Then one small step per sentence, saying why it happens. Explain every technical word. "
     "Include one tiny example with real values. No summary at the end. "
     "No filler openers, no lists or markdown, and never say the words analogy, drawing or board. "
-    "MOST IMPORTANT: build the lesson around what the screen can show, but teaching quality always comes first. "
-    "Choose the explanation order and examples that let each sentence after the first have a matching drawing "
-    "(box, stack, row, cycle or types), and use a different drawing type when you can. "
-    "Where two explanations teach equally well, pick the one that fits a picture: " + ", ".join(IMAGES) + ". "
+    "MOST IMPORTANT: teaching quality comes first. Each drawing must show the real items of that sentence "
+    "in their real order, using values from the lesson. For a step that changes something (push, pop, add, remove), "
+    "draw the whole structure again with its new contents. If a sentence has no good drawing, use null. "
+    "Never draw one box with a vague word like structure, memory, process or function. "
     "Never add a sentence or a drawing that does not help the learner understand. "
-    "Use plain words like sky, water, light, internet, time, security, learning so a picture appears too. "
     "Each sentence's draw is null or one of: "
     '{"action": "box", "label": "WORD"}; '
     '{"action": "stack", "labels": [...]} (2 to 4, top to bottom); '
@@ -49,7 +48,7 @@ SYSTEM_PROMPT = (
     '{"action": "cycle", "labels": [...]} (3 to 5 steps, the last leads back to the first); '
     '{"action": "types", "label": "PARENT", "labels": [...]} (a parent with 2 to 5 types or kinds below it). '
     "Box for one idea, stack for piles or layers, row for lists, "
-    "types whenever the topic has kinds or categories (more than 5 kinds: split them over two types drawings), "
+    "types only for real kinds of one thing, never for uses or steps (more than 5 kinds: split them over two types drawings), "
     "cycle ONLY for a real loop and only once, "
     "placed at the sentence that first explains the loop. "
     'Add "arrow": true to point from the previous drawing (not for rows). '
