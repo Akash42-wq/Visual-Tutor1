@@ -3,7 +3,7 @@
 # It only decides. It draws nothing (script.js does that).
 # =====================================================
 
-from diagram import layout, check_draw, image_slot      # our own file: diagram.py (positions of drawings)
+from diagram import layout, check_draw, image_slot, pick_slots      # our own file: diagram.py (positions of drawings)
 
 # every style the browser knows. A style not in this list is never used.
 STYLES = ["title", "typewriter", "fade", "pop"]
@@ -74,8 +74,8 @@ def make_pages(draws):
 # ---------- 5. PICTURE: where a chosen picture goes (diagram.py gives the spot) ----------
 TALL_STACK = 4                  # a stack this high reaches into a normal picture's space
 
-def make_image(name, mode):
-    spot = image_slot(mode)
+def make_image(name, mode, y=None):
+    spot = image_slot(mode, y)
     return {"file": "images/" + name + ".png", "x": spot["x"], "y": spot["y"],
             "size": spot["size"]}
 
@@ -90,20 +90,26 @@ def plan(lines, draws, picks=None):
     all_shapes = [[] for _ in lines]            # shapes for every sentence (filled below)
     clear_at = set()                            # sentences where the board is wiped first
     for page_number, indices in enumerate(make_pages(draws)):
-        page_shapes = layout([draws[i] for i in indices])   # diagram.py lays out ONE page
+        # first look at the whole board: which kinds of things will be on it?
+        cleans = [check_draw(draws[i]) for i in indices]
+        has_row = any(c and c["action"] == "row" for c in cleans)
+        tallest = max([len(c["labels"]) if c["action"] == "stack" else 1
+                       for c in cleans if c and c["action"] in ("box", "stack")], default=0)
+        shown = []                              # sentences whose picture will really be shown
         cycle_seen = False                      # a cycle fills the whole board: no pictures after it
-        stack_max = 0                           # the tallest stack on this board so far
+        for k, i in enumerate(indices):
+            if cleans[k] and cleans[k]["action"] in ("cycle", "types"):
+                cycle_seen = True
+            if i in image_at and (i == 0 or (not cycle_seen and tallest < TALL_STACK)):
+                shown.append(i)                 # the opening picture (sentence 1) is always allowed
+        has_image = any(i != 0 for i in shown)  # the opening picture is alone on an empty board: not counted
+        slots = pick_slots(has_row, has_image, tallest)     # diagram.py picks the heights for this board
+        page_shapes = layout([draws[i] for i in indices], slots)   # diagram.py lays out ONE page
         for k, i in enumerate(indices):
             all_shapes[i] = page_shapes[k]
-            clean = check_draw(draws[i])
-            if clean and clean["action"] in ("cycle", "types"):
-                cycle_seen = True
-            if clean and clean["action"] == "stack":
-                stack_max = max(stack_max, len(clean["labels"]))
-            if i in image_at and not cycle_seen and stack_max < TALL_STACK:   # the picture is gone before later drawings appear
-                pick = image_at[i]
+            if i in shown:
                 mode = "opening" if i == 0 else "normal"   # sentence 1 gets the big opening picture
-                all_images[i] = make_image(pick["image"], mode)
+                all_images[i] = make_image(image_at[i]["image"], mode, slots["image_y"])
         if page_number > 0:
             clear_at.add(indices[0])            # a new page starts here: wipe the board
     beats = []
