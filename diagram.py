@@ -255,6 +255,17 @@ def layout(draws, slots=None):
                         if current[(cell["x"], cell["y"])] != new:
                             ops.append({"kind": "update", "x": cell["x"], "y": cell["y"], "label": new})
                             current[(cell["x"], cell["y"])] = new
+                else:                                   # different size: only the row is replaced, the rest of the board stays
+                    for cell in row_cells:
+                        ops.append({"kind": "remove", "x": cell["x"], "y": cell["y"]})   # the old cells fade out
+                        current.pop((cell["x"], cell["y"]), None)
+                    groups = [g for g in groups if g is not row_cells]
+                    new_cells = make_row(d["labels"], d["index"], row_y)
+                    ops.extend(new_cells)               # then the new row is drawn
+                    groups.append(new_cells)
+                    row_cells = new_cells
+                    for cell in new_cells:
+                        current[(cell["x"], cell["y"])] = cell["label"]
                 result.append(ops)
             else:
                 cells = make_row(d["labels"], d["index"], row_y)

@@ -167,11 +167,29 @@ function updateShape(shape) {
   }, 1200);
 }
 
+// fade out ONE box or cell that is on the board (used when a row is replaced by a row of another size)
+function removeShape(shape) {
+  canvas.querySelectorAll("g.shape").forEach(function (g) {
+    if (g.dataset.x === String(shape.x) && g.dataset.y === String(shape.y)) {
+      g.classList.add("leaving");                        // CSS fades it out
+      const board = boardId;
+      setTimeout(function () {
+        if (board === boardId) g.remove();
+      }, 300);
+    }
+  });
+}
+
 // draw a list of shapes one by one (so a stack builds up like books)
-function drawShapes(shapes, run) {
+function drawShapes(allShapes, run) {
+  const board = boardId;                              // remember which board these shapes belong to
+  allShapes.filter(function (s) { return s.kind === "remove"; }).forEach(function (shape) {
+    removeShape(shape);                               // removals happen at once, they do not wait in the queue
+  });
+  const shapes = allShapes.filter(function (s) { return s.kind !== "remove"; });
   if (shapes.length === 0) return;                    // nothing to draw in this sentence
   const step = shapes[0].kind === "cell" ? 200 : 400; // row cells appear faster
-  const board = boardId;                              // remember which board these shapes belong to
+  const startDelay = allShapes.length > shapes.length ? 350 : 0;   // new cells wait until the old ones have faded
   shapes.forEach(function (shape, i) {
     setTimeout(function () {
       if (run !== currentRun || board !== boardId) return;   // new lesson or wiped board: don't draw
@@ -186,7 +204,7 @@ function drawShapes(shapes, run) {
       } else {
         drawBox(shape);
       }
-    }, i * step);
+    }, startDelay + i * step);
   });
 }
 

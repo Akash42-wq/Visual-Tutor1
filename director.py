@@ -52,8 +52,7 @@ def make_pages(draws):
         board_empty = (columns == 0 and not has_row and not has_cycle)
         # a new board is needed if this drawing would not fit on the current one
         needs_new = (
-            (is_row and has_row and len(clean["labels"]) != row_len)   # same-size row: no new board, its cells just change
-            or (is_column and columns >= MAX_COLUMNS)
+            (is_column and columns >= MAX_COLUMNS)      # (a row of another size no longer needs a new board: layout replaces only the row)
             or (is_cycle and not board_empty)       # a cycle needs a clean board
             or (action is not None and has_cycle)   # nothing shares a board with a cycle
         )
