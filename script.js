@@ -188,7 +188,7 @@ function drawShapes(allShapes, run) {
   });
   const shapes = allShapes.filter(function (s) { return s.kind !== "remove"; });
   if (shapes.length === 0) return;                    // nothing to draw in this sentence
-  const step = shapes[0].kind === "cell" ? 200 : 400; // row cells appear faster
+  const step = shapes[0].kind === "cell" ? (shapes.length > 8 ? 90 : 200) : 400; // row cells appear faster, a big grid faster still
   const startDelay = allShapes.length > shapes.length ? 350 : 0;   // new cells wait until the old ones have faded
   shapes.forEach(function (shape, i) {
     setTimeout(function () {

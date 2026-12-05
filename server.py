@@ -46,10 +46,12 @@ SYSTEM_PROMPT = (
     '{"action": "box", "label": "WORD"}; '
     '{"action": "stack", "labels": [...]} (2 to 4, top to bottom); '
     '{"action": "row", "labels": [...]} (2 to 6 short values); '
+    '{"action": "grid", "labels": [[...], [...]]} (a table: 2 to 4 rows of 2 to 6 short values, "" for an empty cell; one grid at a time); '
     '{"action": "cycle", "labels": [...]} (3 to 5 steps, the last leads back to the first); '
     '{"action": "types", "label": "PARENT", "labels": [...]} (a parent with 2 to 5 types or kinds below it); '
-    '{"action": "change", "at": N, "label": "NEW"} (replaces only item N, counting from 0, of the latest row or stack). '
-    "Box for one idea, stack for piles or layers, row for lists, "
+    '{"action": "change", "at": N, "label": "NEW"} (replaces only item N, counting from 0, of the latest row or stack); '
+    '{"action": "change", "row": R, "col": C, "label": "NEW"} (replaces only that cell of the grid, counting from 0). '
+    "Box for one idea, stack for piles or layers, row for lists, grid for tables and matrices (headers go inside the grid, never in a separate row), "
     "types only for real kinds (more than 5: split over two types drawings), "
     "cycle only for a real loop, once, where it is first explained. "
     'Add "arrow": true to point from the previous drawing (not for rows). '

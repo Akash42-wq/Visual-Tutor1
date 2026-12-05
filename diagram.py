@@ -4,12 +4,18 @@
 # It only calculates positions. It draws nothing (script.js does that).
 # =====================================================
 
+import json             # to read a drawing that the model sent as JSON text
 import math             # for the circle maths of the cycle
 import random           # for the random up/down choice of the board slots
 
 CANVAS_W = 900          # canvas size (the browser scales it to fit the screen)
 CANVAS_H = 420
-ACTIONS = ["box", "stack", "row", "cycle", "types", "change"]   # every drawing action the browser knows
+ACTIONS = ["box", "stack", "row", "cycle", "types", "change", "grid"]   # every drawing action the browser knows
+MAX_GRID_ROWS = 4       # a grid (table) has at most 4 rows...
+MAX_GRID_COLS = 6       # ...and 6 columns
+MAX_GRID_CELL = 6       # longest text allowed inside a grid cell (the cells are small)
+GRID_CELL_W = 90        # width of one grid cell
+GRID_CELL_H = 60        # height of one grid cell
 MAX_TYPES = 5           # a types drawing has at most 5 children (more would be too narrow: use a second board)
 MIN_TYPES = 2           # one parent with fewer than 2 children is not "types"
 TYPES_PARENT_W = 200    # width of the parent box on top
@@ -47,8 +53,27 @@ def clean_labels(labels, limit, max_count):
     return [item for item in labels if item != ""][:max_count]
 
 
+def clean_grid(rows):
+    # a table of clean text: rows of equal length, empty cells allowed (they are real in a table), or None if it is not a grid
+    if not isinstance(rows, list):
+        return None
+    rows = [r for r in rows if isinstance(r, list)][:MAX_GRID_ROWS]
+    if len(rows) < 2:
+        return None
+    width = min(max(len(r) for r in rows), MAX_GRID_COLS)
+    if width < 2:
+        return None
+    table = [[clip(item, MAX_GRID_CELL) for item in r[:width]] + [""] * (width - len(r[:width])) for r in rows]
+    return table                                # an all-empty table is allowed: a table is often drawn empty first and filled with change
+
+
 def check_draw(draw):
     # returns a clean drawing, or None if anything is wrong
+    if isinstance(draw, str):                   # the small model sometimes sends the drawing as JSON text: read it, then check it as usual
+        try:
+            draw = json.loads(draw)
+        except ValueError:
+            return None
     if not isinstance(draw, dict):
         return None
     action = draw.get("action")
@@ -61,12 +86,26 @@ def check_draw(draw):
         if label == "":
             return None
         return {"action": "box", "labels": [label], "arrow": arrow}
-    if action == "change":                      # change ONE item of the latest row or stack
-        label = clip(draw.get("label", ""), MAX_LABEL)
-        at = draw.get("at")
-        if label == "" or isinstance(at, bool) or not isinstance(at, int) or not 0 <= at < MAX_ROW:
+    if action == "grid":                        # a table: rows of cells, it fills the board by itself
+        table = clean_grid(draw.get("labels"))
+        if table is None:
             return None
-        return {"action": "change", "labels": [label], "at": at, "arrow": False, "index": False}
+        return {"action": "grid", "labels": table, "arrow": False, "index": False}   # labels = list of rows
+    if action == "change":                      # change ONE item of the latest row or stack, or ONE cell of the grid
+        label = clip(draw.get("label", ""), MAX_LABEL)
+        if label == "":
+            return None
+        r, c = draw.get("row"), draw.get("col")
+        if r is not None or c is not None:      # aimed at a grid cell: both numbers must be real whole numbers in range
+            if (isinstance(r, bool) or not isinstance(r, int) or not 0 <= r < MAX_GRID_ROWS
+                    or isinstance(c, bool) or not isinstance(c, int) or not 0 <= c < MAX_GRID_COLS):
+                return None
+            return {"action": "change", "labels": [clip(label, MAX_GRID_CELL)], "at": None, "row": r, "col": c,
+                    "arrow": False, "index": False}
+        at = draw.get("at")
+        if isinstance(at, bool) or not isinstance(at, int) or not 0 <= at < MAX_ROW:
+            return None
+        return {"action": "change", "labels": [label], "at": at, "row": None, "col": None, "arrow": False, "index": False}
     if action == "types":                       # one parent box with its types below it
         parent = clip(draw.get("label", ""), MAX_LABEL)
         kids = clean_labels(draw.get("labels"), MAX_LABEL, MAX_TYPES)
@@ -114,6 +153,21 @@ def make_row(labels, show_index, row_y=ROW_Y):
                        "w": CELL_W, "h": BOX_H, "label": label,
                        "index": i if show_index else None})   # None = no number under the cell
     return shapes
+
+
+# ---------- 4b. GRID: a table of cells, centered on the board ----------
+def make_grid(table):
+    rows, cols = len(table), len(table[0])
+    cell_w = min(GRID_CELL_W, (CANVAS_W - 80) / cols)       # many columns = narrower cells
+    cell_h = min(GRID_CELL_H, (CANVAS_H - 60) / rows)       # many rows = lower cells
+    start_x = (CANVAS_W - cell_w * cols) / 2
+    start_y = (CANVAS_H - cell_h * rows) / 2
+    grid = []                                               # list of rows, each row a list of cell shapes
+    for r in range(rows):
+        grid.append([{"kind": "cell", "x": round(start_x + c * cell_w), "y": round(start_y + r * cell_h),
+                      "w": round(cell_w), "h": round(cell_h), "label": table[r][c], "index": None}
+                     for c in range(cols)])
+    return grid
 
 
 # ---------- 5. ARROW: from the previous column to this one, at floor-box height ----------
@@ -214,7 +268,7 @@ def layout(draws, slots=None):
     row_y = slots.get("row_y", ROW_Y)
     dy = slots.get("stack_dy", 0)
     clean = [check_draw(d) for d in draws]
-    columns = sum(1 for d in clean if d is not None and d["action"] not in ("row", "cycle", "types", "change"))
+    columns = sum(1 for d in clean if d is not None and d["action"] not in ("row", "cycle", "types", "change", "grid"))
     col_w = min(200, CANVAS_W / max(columns, 1))        # width of one column
     box_w = min(col_w - 50, 160)                        # leaves room between columns for arrows
     start_x = (CANVAS_W - col_w * columns) / 2          # centers all columns
@@ -224,9 +278,40 @@ def layout(draws, slots=None):
     row_cells = None                                    # the row on this board (None = no row yet)
     current = {}                                        # what each row cell says right now: (x, y) -> text
     groups = []                                         # every row, stack and box on this board, in order
+    grid_cells = None                                   # the grid on this board: a list of rows of cells (None = no grid yet)
     for d in clean:
         if d is None:
             result.append([])                           # this sentence draws nothing
+            continue
+        if d["action"] == "grid":                       # a table fills its own board
+            if grid_cells is None:
+                grid_cells = make_grid(d["labels"])
+                result.append([cell for r in grid_cells for cell in r])
+                for r in grid_cells:
+                    for cell in r:
+                        current[(cell["x"], cell["y"])] = cell["label"]
+            else:                                       # same table again: only the cells that differ change (no redraw)
+                ops = []
+                if len(d["labels"]) == len(grid_cells) and len(d["labels"][0]) == len(grid_cells[0]):
+                    for r, row in enumerate(grid_cells):
+                        for c, cell in enumerate(row):
+                            new = d["labels"][r][c]
+                            if current[(cell["x"], cell["y"])] != new:
+                                ops.append({"kind": "update", "x": cell["x"], "y": cell["y"], "label": new})
+                                current[(cell["x"], cell["y"])] = new
+                result.append(ops)
+            prev_center = None
+            continue
+        if d["action"] == "change" and d.get("row") is not None:     # change ONE cell of the grid
+            if grid_cells is not None and d["row"] < len(grid_cells) and d["col"] < len(grid_cells[0]):
+                target = grid_cells[d["row"]][d["col"]]
+                current[(target["x"], target["y"])] = d["labels"][0]
+                result.append([{"kind": "update", "x": target["x"], "y": target["y"], "label": d["labels"][0]}])
+            else:
+                result.append([])                       # no grid on this board, or the cell is outside it
+            continue
+        if grid_cells is not None and d["action"] in ("row", "box", "stack"):
+            result.append([])                           # the table is on the board: a row, box or stack would overlap it, so skip it
             continue
         if d["action"] == "change":                     # only ONE item changes, nothing is redrawn
             fits = [g for g in groups if d["at"] < len(g)]          # groups that have an item number "at"

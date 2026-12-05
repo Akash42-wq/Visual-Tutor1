@@ -43,25 +43,34 @@ def make_pages(draws):
     has_row = False             # is the top band already used on the current page?
     row_len = 0                 # cells in the current page's row (a row of the SAME size is updated in place, no new board)
     has_cycle = False           # a cycle fills the whole board by itself
+    has_grid = False            # a grid (table) fills the board too, only "change" may share it
+    grid_dims = None            # (rows, columns) of that grid: the same size again is updated in place, no new board
     for i, d in enumerate(draws):
         clean = check_draw(d)   # same check the layout uses, so both agree
         action = clean["action"] if clean else None
         is_row = (action == "row")
+        is_grid = (action == "grid")
+        dims = (len(clean["labels"]), len(clean["labels"][0])) if is_grid else None
         is_cycle = action in ("cycle", "types")     # types fill the whole board too, like a cycle
         is_column = action in ("box", "stack")
-        board_empty = (columns == 0 and not has_row and not has_cycle)
+        board_empty = (columns == 0 and not has_row and not has_cycle and not has_grid)
         # a new board is needed if this drawing would not fit on the current one
         needs_new = (
             (is_column and columns >= MAX_COLUMNS)      # (a row of another size no longer needs a new board: layout replaces only the row)
             or (is_cycle and not board_empty)       # a cycle needs a clean board
             or (action is not None and has_cycle)   # nothing shares a board with a cycle
-        )
+            or (is_grid and not board_empty and not (has_grid and dims == grid_dims))   # a grid needs a clean board (or is the same grid again)
+        )   # (a row, box or stack drawn while a grid is on the board does not wipe it: layout skips that drawing, the table stays)
         if needs_new:
             pages.append([])
             columns = 0
             has_row = False
             has_cycle = False
+            has_grid = False
         pages[-1].append(i)
+        if is_grid:
+            has_grid = True
+            grid_dims = dims
         if is_row:
             has_row = True      # rows live in the top band, so they never fight with columns
             row_len = len(clean["labels"])
@@ -99,7 +108,7 @@ def plan(lines, draws, picks=None):
         shown = []                              # sentences whose picture will really be shown
         cycle_seen = False                      # a cycle fills the whole board: no pictures after it
         for k, i in enumerate(indices):
-            if cleans[k] and cleans[k]["action"] in ("cycle", "types"):
+            if cleans[k] and cleans[k]["action"] in ("cycle", "types", "grid"):
                 cycle_seen = True
             if i in image_at and (i == 0 or (not cycle_seen and tallest < TALL_STACK)):
                 shown.append(i)                 # the opening picture (sentence 1) is always allowed
