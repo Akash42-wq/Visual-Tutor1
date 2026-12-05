@@ -1,3 +1,17 @@
-.venv/
+# secrets: API key lives here, never push
 .env
+
+# virtual environments (two exist in this folder)
+venv/
+.venv/
+
+# python junk
 __pycache__/
+*.pyc
+
+# unused / leftover folders
+tts_cache/
+.dist/
+
+# helper tools, backups and source pictures (not needed to run)
+helper/

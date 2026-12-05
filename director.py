@@ -1,251 +1,119 @@
-import math
-import random
-import re
+# =====================================================
+# director.py: plans HOW each sentence is shown
+# It only decides. It draws nothing (script.js does that).
+# =====================================================
 
-from registry import fits, is_valid, keys
+from diagram import layout, check_draw, image_slot      # our own file: diagram.py (positions of drawings)
 
-
-VOCAB = {
-    "layouts": keys("layout"),
-    "enters": keys("enter"),
-    "exits": ["cut", "fade"],
-    "transitions": keys("transition"),
-    "bgs": ["black", "palette"],
-}
-MAX_BEATS = 12
-MAX_WORDS = 8
-MAX_CHARS = 48
-
-_ROLES = {"hook", "claim", "term", "contrast", "number", "example", "conclusion"}
-_WORD_RE = re.compile(r"\S+")
-_NUMBER_RE = re.compile(r"\d[\d,\.]*\s?(?:%|x|k|m|b)?", re.IGNORECASE)
+# every style the browser knows. A style not in this list is never used.
+STYLES = ["title", "typewriter", "fade", "pop"]
+DEFAULT_STYLE = "fade"          # safe choice if a style name is wrong
 
 
-def _text(value):
-    try:
-        return re.sub(r"\s+", " ", str(value)).strip()
-    except Exception:
-        return ""
+# ---------- 1. STYLE CHECK: only allow known style names ----------
+def check_style(style):
+    if style in STYLES:
+        return style
+    return DEFAULT_STYLE
 
 
-def _trim_words(value, limit=MAX_WORDS):
-    words = value.split()
-    result = []
-    for word in words[:limit]:
-        candidate = " ".join(result + [word])
-        if len(candidate) > MAX_CHARS:
-            break
-        result.append(word)
-    return " ".join(result)
+# ---------- 2. RULES: pick a style for one sentence (for now, simple rules) ----------
+def pick_style(sentence, index):
+    if index == 0:                  # first sentence = the opening analogy: fancy title
+        return "title"
+    if index == 1:                  # second sentence: typewriter
+        return "typewriter"
+    if len(sentence) < 30:          # short sentence: pop
+        return "pop"
+    return "fade"                   # long sentence: fade
 
 
-def _plain_words(value):
-    return re.findall(r"[^\W_]+", value.lower(), re.UNICODE)
+# ---------- 3. DURATION: longer sentence stays longer (in milliseconds) ----------
+def pick_duration(sentence):
+    ms = 1500 + len(sentence) * 50  # 1.5 seconds + a bit per letter
+    return max(2000, min(ms, 6000)) # keep it between 2 and 6 seconds
 
 
-def _emphasis(show, raw, role):
-    show_words = _WORD_RE.findall(show)
-    normalized = [_plain_words(word) for word in show_words]
-    try:
-        candidates = raw if isinstance(raw, list) else []
-        for item in candidates:
-            if not isinstance(item, str):
-                continue
-            wanted = _plain_words(item)
-            if not wanted:
-                continue
-            for index, words in enumerate(normalized):
-                if words == wanted:
-                    return [show_words[index]]
-        if role in {"hook", "claim", "term"}:
-            eligible = [word for word in show_words if len(_plain_words(word)) == 1 and len(_plain_words(word)[0]) >= 5]
-            if eligible:
-                return [max(eligible, key=lambda word: len(_plain_words(word)[0]))]
-    except Exception:
-        return []
-    return []
+# ---------- 4. PAGES: a fresh board only when something would really overlap ----------
+MAX_COLUMNS = 5                 # boxes/stacks share the bottom area: more than 5 get too narrow
+
+def make_pages(draws):
+    pages = [[]]                # each page is a list of sentence numbers
+    columns = 0                 # boxes/stacks on the current page
+    has_row = False             # is the top band already used on the current page?
+    has_cycle = False           # a cycle fills the whole board by itself
+    for i, d in enumerate(draws):
+        clean = check_draw(d)   # same check the layout uses, so both agree
+        action = clean["action"] if clean else None
+        is_row = (action == "row")
+        is_cycle = action in ("cycle", "types")     # types fill the whole board too, like a cycle
+        is_column = action in ("box", "stack")
+        board_empty = (columns == 0 and not has_row and not has_cycle)
+        # a new board is needed if this drawing would not fit on the current one
+        needs_new = (
+            (is_row and has_row)
+            or (is_column and columns >= MAX_COLUMNS)
+            or (is_cycle and not board_empty)       # a cycle needs a clean board
+            or (action is not None and has_cycle)   # nothing shares a board with a cycle
+        )
+        if needs_new:
+            pages.append([])
+            columns = 0
+            has_row = False
+            has_cycle = False
+        pages[-1].append(i)
+        if is_row:
+            has_row = True      # rows live in the top band, so they never fight with columns
+        if is_column:
+            columns = columns + 1
+        if is_cycle:
+            has_cycle = True
+    return pages
 
 
-def _claim_lines(text):
-    words = text.split()
-    if len(words) < 4:
-        return [text]
-    middle = len(words) / 2
-    split_at = min(range(1, len(words)), key=lambda index: abs(index - middle))
-    return [" ".join(words[:split_at]), " ".join(words[split_at:])]
+# ---------- 5. PICTURE: where a chosen picture goes (diagram.py gives the spot) ----------
+TALL_STACK = 4                  # a stack this high reaches into a normal picture's space
+
+def make_image(name, mode):
+    spot = image_slot(mode)
+    return {"file": "images/" + name + ".png", "x": spot["x"], "y": spot["y"],
+            "size": spot["size"]}
 
 
-def _split_first(text, separators):
-    matches = []
-    for separator in separators:
-        match = re.search(re.escape(separator), text, re.IGNORECASE)
-        if match:
-            matches.append((match.start(), match.end()))
-    if not matches:
-        return None
-    start, end = min(matches)
-    left = text[:start].strip()
-    right = text[end:].strip()
-    return [left, right] if left and right else None
-
-
-def _layout(role, text):
-    if role in {"hook", "conclusion"}:
-        return "word", [text]
-    if role == "claim":
-        return "stack", _claim_lines(text)
-    if role == "term":
-        lines = _split_first(text, [":", " - ", " — "])
-        return ("term", lines) if lines else ("word", [text])
-    if role == "contrast":
-        lines = _split_first(text, [" vs. ", " vs ", " | ", " / "])
-        return ("split", lines) if lines else ("stack", _claim_lines(text))
-    if role == "number":
-        match = _NUMBER_RE.search(text)
-        if match:
-            token = match.group(0).strip()
-            remaining = (text[:match.start()] + " " + text[match.end():]).strip()
-            return "stat", [token, re.sub(r"\s+", " ", remaining)]
-        return "stack", _claim_lines(text)
-    if role == "example":
-        parts = [part.strip() for part in re.split(r"[|;]", text) if part.strip()][:4]
-        return ("lines", parts) if len(parts) > 1 else ("stack", _claim_lines(text))
-    return "word", [text]
-
-
-def _hinted_layout(text, hint):
-    if hint == "word":
-        return "word", [text]
-    if hint == "stack":
-        return "stack", _claim_lines(text)
-    if hint == "term":
-        lines = _split_first(text, [":", " - ", " — "])
-        return ("term", lines) if lines else None
-    if hint == "split":
-        lines = _split_first(text, [" vs. ", " vs ", " | ", " / "])
-        return ("split", lines) if lines else None
-    if hint == "stat":
-        match = _NUMBER_RE.search(text)
-        if match:
-            token = match.group(0).strip()
-            remaining = (text[:match.start()] + " " + text[match.end():]).strip()
-            return "stat", [token, re.sub(r"\s+", " ", remaining)]
-        return None
-    if hint == "lines":
-        parts = [part.strip() for part in re.split(r"[|;]", text) if part.strip()][:4]
-        return ("lines", parts) if len(parts) > 1 else None
-    return None
-
-
-def _enter_pool(role, layout):
-    if role == "hook":
-        return ["slam", "punch", "drop"]
-    if role == "term":
-        return ["blur", "rise", "scale"]
-    if layout == "split":
-        return ["slide"]
-    if layout == "stat":
-        return ["countup"]
-    if layout == "lines":
-        return ["lines"]
-    if role == "conclusion":
-        return ["fade", "blur"]
-    if layout == "stack" or role == "claim":
-        return ["rise", "words", "blur"]
-    return ["punch", "rise"]
-
-
-def _safe_int(value):
-    try:
-        return int(value)
-    except Exception:
-        return 1000
-
-
-def compile(beats, seed=None) -> list[dict]:
-    try:
-        rng = random.Random(seed)
-    except Exception:
-        rng = random.Random()
-    try:
-        if not isinstance(beats, list):
-            return []
-        decided = []
-        previous_enter = None
-        for raw in beats:
-            if not isinstance(raw, dict):
-                continue
-            say = _text(raw.get("say", ""))[:240]
-            show = _text(raw.get("show", ""))
-            role = raw.get("role", "claim")
-            role = role if isinstance(role, str) and role in _ROLES else "claim"
-            if not show:
-                show = " ".join(say.split()[:5])
-            show = _trim_words(show)
-            if not say and not show:
-                continue
-            if not show:
-                continue
-            emphasis = _emphasis(show, raw.get("emphasis", []), role)
-            layout_hint = raw.get("layout")
-            if is_valid("layout", layout_hint):
-                hinted = _hinted_layout(show, layout_hint)
-                if hinted:
-                    layout, lines = hinted
-                elif len(show.split()) == 1:
-                    layout, lines = "word", [show]
-                else:
-                    layout, lines = "stack", _claim_lines(show)
-            else:
-                layout, lines = _layout(role, show)
-            if len(decided) >= 2 and decided[-1]["layout"] == layout and decided[-2]["layout"] == layout:
-                layout, lines = "word", [show]
-            speech = len(say.split()) * 380
-            reading = 600 + len(show.split()) * 300
-            ms = max(1000, min(8000, max(speech, reading)))
-            pool = _enter_pool(role, layout)
-            enter_hint = raw.get("enter")
-            if is_valid("enter", enter_hint) and fits(enter_hint, layout):
-                recent_enters = [item["enter"] for item in decided[-2:]]
-                enter = enter_hint if recent_enters != [enter_hint, enter_hint] else None
-            else:
-                enter = None
-            if enter is None:
-                choices = [entry for entry in pool if entry != previous_enter] or pool
-                enter = rng.choice(choices)
-            previous_enter = enter
-            exit_name = "fade" if ms >= 1500 and role != "hook" else "cut"
-            if not decided:
-                transition = "fade"
-            elif is_valid("transition", raw.get("transition")):
-                transition = raw["transition"]
-                if transition == "flash" and sum(item["transition"] == "flash" for item in decided[-2:]) >= 1:
-                    transition = "cut"
-            elif role == "conclusion":
-                transition = "fade"
-            elif role in {"hook", "number"}:
-                recent_flashes = sum(item["transition"] == "flash" for item in decided[-2:])
-                transition = "flash" if recent_flashes == 0 else "cut"
-            else:
-                transition = "cut"
-            bg = "black" if role in {"hook", "number", "contrast", "example"} else "palette"
-            decided.append({
-                "say": say,
-                "text": show,
-                "lines": lines,
-                "role": role,
-                "layout": layout,
-                "emphasis": emphasis,
-                "enter": enter,
-                "exit": exit_name,
-                "ms": _safe_int(ms),
-                "transition": transition,
-                "bg": bg,
-            })
-        if len(decided) > MAX_BEATS:
-            decided = decided[:MAX_BEATS - 1] + [decided[-1]]
-        if decided:
-            decided[-1]["exit"] = "fade"
-        return decided
-    except Exception:
-        return []
+# ---------- 6. THE PLAN: one beat for every sentence ----------
+def plan(lines, draws, picks=None):
+    draws = list(draws)                         # a copy, so we can change it safely
+    if len(draws) > 0:
+        draws[0] = None                         # the opening analogy never draws anything
+    all_images = [None for _ in lines]            # picture for every sentence (None = no picture)
+    image_at = {p["sentence"]: p for p in (picks or [])}   # sentence position -> the pick
+    all_shapes = [[] for _ in lines]            # shapes for every sentence (filled below)
+    clear_at = set()                            # sentences where the board is wiped first
+    for page_number, indices in enumerate(make_pages(draws)):
+        page_shapes = layout([draws[i] for i in indices])   # diagram.py lays out ONE page
+        cycle_seen = False                      # a cycle fills the whole board: no pictures after it
+        stack_max = 0                           # the tallest stack on this board so far
+        for k, i in enumerate(indices):
+            all_shapes[i] = page_shapes[k]
+            clean = check_draw(draws[i])
+            if clean and clean["action"] in ("cycle", "types"):
+                cycle_seen = True
+            if clean and clean["action"] == "stack":
+                stack_max = max(stack_max, len(clean["labels"]))
+            if i in image_at and not cycle_seen and stack_max < TALL_STACK:   # the picture is gone before later drawings appear
+                pick = image_at[i]
+                mode = "opening" if i == 0 else "normal"   # sentence 1 gets the big opening picture
+                all_images[i] = make_image(pick["image"], mode)
+        if page_number > 0:
+            clear_at.add(indices[0])            # a new page starts here: wipe the board
+    beats = []
+    for index, sentence in enumerate(lines):    # enumerate gives the position too
+        beats.append({
+            "text": sentence,
+            "style": check_style(pick_style(sentence, index)),
+            "duration": pick_duration(sentence) + (1000 if index == 0 else 0),   # the opening stays 1 s longer
+            "image": all_images[index],         # picture to show (or None)
+            "shapes": all_shapes[index],        # boxes to draw during this sentence
+            "clear": index in clear_at,         # True = wipe the board before drawing
+        })
+    return beats

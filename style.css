@@ -1,0 +1,501 @@
+/* ===== PAGE: the whole background ===== */
+body {
+  margin: 0;
+  background:
+    radial-gradient(ellipse 55% 50% at 50% 40%, rgba(91, 156, 240, 0.30), transparent 70%),   /* soft glow behind the monitor */
+    radial-gradient(circle, rgba(26, 31, 58, 0.13) 1.5px, transparent 1.6px) 0 0 / 28px 28px, /* blueprint dot grid */
+    linear-gradient(#f3f6ff, #dde8ff);                                                         /* sky to floor fade */
+  height: 100vh;
+  padding-bottom: 60px;
+  padding-right: 30px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  box-sizing: border-box;     /* padding now counts inside the 100vh */
+}
+
+/* ===== FLOOR: a plank strip at the bottom; the robot and the stand stand on its top edge ===== */
+body::after {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 60px;
+  z-index: -1;                                  /* behind the robot and the desk */
+  background:
+    repeating-linear-gradient(90deg, transparent 0 139px, rgba(26, 31, 58, 0.14) 139px 141px),
+    #c3d3fa;
+  border-top: 4px solid #1a1f3a;
+}
+
+/* the robot's feet touch the floor line (the SVG has a little empty space under the feet) */
+body > svg {
+  margin-bottom: -6px;
+  filter: drop-shadow(0 10px 0 rgba(26, 31, 58, 0.10));
+}
+
+/* all buttons use the page font (buttons do not inherit it by default) */
+button, textarea {
+  font-family: "Fredoka", Arial, sans-serif;
+}
+
+/* ===== DESK: groups monitor + stand, stacks them top to bottom ===== */
+.desk {
+  display: flex;
+  flex-direction: column;     /* children go in a vertical stack */
+  align-items: center;        /* stand stays centered under the monitor */
+  position: relative;
+}
+
+/* ===== MONITOR: the dark outer frame ===== */
+.monitor {
+  width: 700px;
+  height: 400px;
+  background: #445078;
+  border: 6px solid #1a1f3a;
+  border-radius: 20px;
+  padding: 14px;
+  box-shadow: 0 0 70px rgba(91, 156, 240, 0.40),   /* the screen light spills into the room */
+              0 10px 0 rgba(26, 31, 58, 0.12);
+  transition: width 0.6s ease, height 0.6s ease;   /* size changes smoothly */
+}
+
+/* ===== SCREEN: the area where text will appear ===== */
+.screen {
+  width: 100%;
+  height: 100%;
+  background:
+    linear-gradient(rgba(91, 156, 240, 0.10) 1px, transparent 1px) 0 0 / 30px 30px,
+    linear-gradient(90deg, rgba(91, 156, 240, 0.10) 1px, transparent 1px) 0 0 / 30px 30px,
+    #f2f6ff;                  /* faint graph paper, like a whiteboard */
+  border: 4px solid #1a1f3a;
+  border-radius: 8px;
+  display: flex;              /* centers the text inside the screen */
+  align-items: center;
+  justify-content: center;
+  font-family: "Fredoka", Arial, sans-serif;
+  font-size: 32px;
+  color: #1a1f3a;
+  text-align: center;
+}
+
+/* ===== NECK: the short post under the monitor ===== */
+.neck {
+  width: 70px;
+  height: 40px;
+  background: #2f3a5c;
+}
+
+/* ===== BASE: the flat foot ===== */
+.base {
+  width: 200px;
+  height: 22px;
+  background: #445078;
+  border: 4px solid #1a1f3a;
+  border-radius: 10px;
+}
+
+/* ===== WIRE: cable from the stand's base to the ask box ===== */
+.wire {
+  position: absolute;
+  left: calc(50% + 100px);    /* starts at the right edge of the base */
+  bottom: 9px;
+  width: 50px;
+  height: 4px;
+  background: #1a1f3a;
+}
+
+/* ===== ASK BOX: small box at the end of the wire ===== */
+.ask-box {
+  position: absolute;
+  left: calc(50% + 150px);    /* right after the wire */
+  bottom: -10px;
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+  background: #445078;
+  border: 4px solid #1a1f3a;
+  border-radius: 10px;
+}
+
+/* ===== INPUT: the text field, matches the monitor style ===== */
+.ask-box input {
+  width: 120px;
+  padding: 6px 8px;
+  background: #f2f6ff;        /* same color as the screen */
+  border: 3px solid #1a1f3a;  /* same dark outline */
+  border-radius: 6px;
+  outline: none;              /* removes the default white focus ring */
+  font-family: "Fredoka", Arial, sans-serif;
+  color: #1a1f3a;
+}
+
+/* ===== BUTTON: blue like the robot's feet ===== */
+.ask-box button {
+  padding: 6px 14px;
+  background: #5b9cf0;
+  border: 3px solid #1a1f3a;
+  border-radius: 6px;
+  font-weight: bold;
+  font-size: 15px;
+  color: #1a1f3a;
+  cursor: pointer;            /* hand icon on hover */
+  box-shadow: 0 4px 0 #1a1f3a;                 /* solid "thickness" under the button */
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+
+/* HOVER: button lifts up and gets brighter */
+.ask-box button:hover {
+  background: #7ab4ff;
+  transform: translateY(-3px);
+  box-shadow: 0 7px 0 #1a1f3a;
+}
+
+/* CLICK: button is pressed down into the box */
+.ask-box button:active {
+  background: #4a8be0;
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #1a1f3a;
+}
+
+/* KEYBOARD (Tab key): clear focus ring */
+.ask-box button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+/* IDLE: the whole box glows softly to say "click me" (stops on hover) */
+.ask-box {
+  animation: askGlow 2.4s ease-in-out infinite;
+}
+.ask-box:hover {
+  animation: none;
+}
+@keyframes askGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(91, 156, 240, 0); }
+  50%      { box-shadow: 0 0 16px 4px rgba(91, 156, 240, 0.6); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask-box { animation: none; }
+}
+
+/* ===== OVERLAY: dark blurred layer behind the card (fades in/out) ===== */
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(26, 31, 58, 0.45);
+  backdrop-filter: blur(8px);
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.25s ease, visibility 0.25s ease;
+}
+
+/* HIDDEN: invisible but still in the page, so it can fade instead of vanishing */
+.overlay.hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;           /* clicks go through while hidden */
+}
+
+/* ===== ASK CARD: the white panel that holds everything ===== */
+.ask-card {
+  width: min(720px, 90vw);
+  padding: 20px 24px 22px;
+  background: #f2f6ff;
+  border: 4px solid #1a1f3a;
+  border-radius: 18px;
+  box-shadow: 0 8px 0 #1a1f3a, 0 24px 50px rgba(0, 0, 0, 0.3);
+  font-family: "Fredoka", Arial, sans-serif;
+  color: #1a1f3a;
+  transform: translateY(0) scale(1);
+  transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.25);   /* small bounce */
+}
+.overlay.hidden .ask-card {
+  transform: translateY(30px) scale(0.94);    /* card starts low and small, then pops up */
+}
+
+/* top row */
+.ask-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.ask-title {
+  font-size: 22px;
+  font-weight: bold;
+}
+.close-btn {
+  width: 34px;
+  height: 34px;
+  background: transparent;
+  border: 3px solid #1a1f3a;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: bold;
+  color: #1a1f3a;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, transform 0.15s;
+}
+.close-btn:hover {
+  background: #1a1f3a;
+  color: #f2f6ff;
+  transform: rotate(90deg);       /* the X spins a little */
+}
+
+/* the text field */
+.ask-card textarea {
+  display: block;
+  width: 100%;
+  height: 120px;
+  padding: 14px 16px;
+  box-sizing: border-box;
+  background: #fff;
+  border: 3px solid #1a1f3a;
+  border-radius: 12px;
+  outline: none;
+  resize: none;
+  font-family: "Fredoka", Arial, sans-serif;
+  font-size: 22px;
+  color: #1a1f3a;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.ask-card textarea:focus {
+  border-color: #5b9cf0;
+  box-shadow: 0 0 0 4px rgba(91, 156, 240, 0.35);   /* blue glow while typing */
+}
+
+/* quick-question chips */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0;
+}
+.chip {
+  padding: 6px 14px;
+  background: #fff;
+  border: 2px solid #1a1f3a;
+  border-radius: 999px;           /* fully round ends = pill shape */
+  font-size: 14px;
+  color: #1a1f3a;
+  cursor: pointer;
+  transition: transform 0.15s, background 0.15s;
+}
+.chip:hover {
+  background: #dbe9ff;
+  transform: translateY(-2px);
+}
+.chip:active {
+  transform: translateY(1px);
+}
+
+/* bottom row */
+.ask-foot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.hint {
+  flex: 1;                        /* pushes the counter and Send to the right */
+  font-size: 13px;
+  color: #445078;
+}
+.count {
+  font-size: 13px;
+  color: #445078;
+}
+.count.warn {
+  color: #d0442f;                 /* red when almost full */
+  font-weight: bold;
+}
+
+/* Send button: same "thick" style as the Ask button */
+#send-btn {
+  padding: 10px 28px;
+  background: #5b9cf0;
+  border: 3px solid #1a1f3a;
+  border-radius: 10px;
+  font-size: 18px;
+  font-weight: bold;
+  color: #1a1f3a;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #1a1f3a;
+  transition: transform 0.12s, box-shadow 0.12s, background 0.12s, opacity 0.12s;
+}
+#send-btn:hover:not(:disabled) {
+  background: #7ab4ff;
+  transform: translateY(-3px);
+  box-shadow: 0 7px 0 #1a1f3a;
+}
+#send-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #1a1f3a;
+}
+#send-btn:disabled {
+  opacity: 0.45;                  /* greyed out while the box is empty */
+  cursor: not-allowed;
+}
+#send-btn:focus-visible, .chip:focus-visible, .close-btn:focus-visible {
+  outline: 3px solid #5b9cf0;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay, .ask-card { transition: none; }
+}
+
+
+/* ===== TEXT STYLE: fade (the sentence fades in) ===== */
+.fade {
+  animation: fadeIn 0.8s ease forwards;
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* ===== TEXT STYLE: pop (the sentence grows from small to full size) ===== */
+.pop {
+  animation: popIn 0.5s ease forwards;
+}
+@keyframes popIn {
+  from { transform: scale(0.5); opacity: 0; }
+  to   { transform: scale(1);   opacity: 1; }
+}
+
+
+/* ===== BIG MONITOR: added while a lesson plays, removed when it ends ===== */
+.monitor.big {
+  width: min(900px, calc(100vw - 400px));   /* never wider than the window minus room for the robot */
+  height: min(520px, 70vh);
+}
+
+
+/* ===== ROBOT ARM: the SVG draws it pointing at the screen. At rest it is turned 106deg clockwise (hanging down) ===== */
+#arm-right {
+  transform-box: view-box;        /* the origin below is in the robot's own 200x300 units */
+  transform-origin: 150px 170px;  /* the shoulder */
+  transform: rotate(106deg);      /* down */
+  transition: transform 0.45s cubic-bezier(0.3, 0.9, 0.3, 1.2);   /* small overshoot, feels alive */
+}
+#arm-right.up {
+  transform: rotate(0deg);        /* pointing at the screen, as drawn */
+}
+@media (prefers-reduced-motion: reduce) {
+  #arm-right { transition: none; }
+}
+
+/* ===== ROBOT BULB: glows while the robot is thinking ===== */
+#bulb {
+  transition: fill 0.3s;
+}
+#bulb.glow {
+  fill: #bfe0ff;
+  animation: bulbGlow 1s ease-in-out infinite;
+}
+@keyframes bulbGlow {
+  0%, 100% { filter: drop-shadow(0 0 2px rgba(91, 156, 240, 0.6)); }
+  50%      { filter: drop-shadow(0 0 9px rgba(91, 156, 240, 1)) drop-shadow(0 0 16px rgba(91, 156, 240, 0.8)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #bulb.glow { animation: none; filter: drop-shadow(0 0 8px #5b9cf0); }
+}
+
+/* ===== ROBOT EYES: blink squashes each eye flat for a moment ===== */
+#eye-left, #eye-right {
+  transform-box: fill-box;        /* the shape's own box, so it shrinks around its own center */
+  transform-origin: center;
+  transition: transform 0.07s;
+}
+#eye-left.blink, #eye-right.blink {
+  transform: scaleY(0.1);         /* 10% of the height = closed eye */
+}
+
+
+
+/* ===== CANVAS: the whiteboard inside the screen (hidden until a lesson draws) ===== */
+#canvas {
+  display: none;
+  width: 100%;
+  flex: 1;                        /* takes all the space above the caption */
+  min-height: 0;                  /* lets it shrink instead of pushing the caption out */
+}
+
+/* drawing mode: canvas on top, the sentence becomes a small caption below it */
+.screen.drawing {
+  flex-direction: column;
+}
+.screen.drawing #canvas {
+  display: block;
+}
+.screen.drawing #screen-text {
+  font-size: 22px;
+  margin: 0;
+  padding: 6px 16px 12px;
+}
+
+/* ===== SHAPES: one box on the canvas ===== */
+.shape {
+  transform-box: fill-box;        /* grow from the shape's own center */
+  transform-origin: center;
+  animation: shapeIn 0.4s ease forwards;
+}
+@keyframes shapeIn {
+  from { transform: scale(0.3); opacity: 0; }
+  to   { transform: scale(1);   opacity: 1; }
+}
+.shape rect {
+  fill: #5b9cf0;                  /* same blue as the robot's feet */
+  stroke: #1a1f3a;
+  stroke-width: 4;
+}
+.shape text {
+  font-family: "Fredoka", Arial, sans-serif;
+  font-size: 18px;
+  font-weight: bold;
+  fill: #1a1f3a;
+}
+.shape path {
+  fill: none;                     /* an arrow is only lines, no filling */
+  stroke: #1a1f3a;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.shape text.index {
+  font-size: 15px;                /* small grey number under a row cell */
+  font-weight: normal;
+  fill: #445078;
+}
+
+
+
+/* ===== TEXT STYLE: title (the opening analogy: big, bold, blue, glowing) ===== */
+.title {
+  font-size: 40px;
+  font-weight: bold;
+  color: #2f6fd0;
+  text-shadow: 0 0 18px rgba(91, 156, 240, 0.55);   /* soft blue glow */
+  padding: 0 40px;
+  animation: titleIn 1.2s ease forwards;
+}
+@keyframes titleIn {
+  from { opacity: 0; }   /* just a simple fade in */
+  to   { opacity: 1; }
+}
+
+/* ===== PICTURE LEAVING: fades out when its sentence ends ===== */
+.shape.leaving {
+  animation: shapeOut 0.3s ease forwards;
+}
+@keyframes shapeOut {
+  from { transform: scale(1);   opacity: 1; }
+  to   { transform: scale(0.8); opacity: 0; }
+}
