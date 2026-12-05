@@ -10,7 +10,7 @@ import random           # for the random up/down choice of the board slots
 
 CANVAS_W = 900          # canvas size (the browser scales it to fit the screen)
 CANVAS_H = 420
-ACTIONS = ["box", "stack", "row", "cycle", "types", "change", "grid"]   # every drawing action the browser knows
+ACTIONS = ["box", "stack", "row", "cycle", "types", "change", "grid", "highlight"]   # every drawing action the browser knows
 MAX_GRID_ROWS = 4       # a grid (table) has at most 4 rows...
 MAX_GRID_COLS = 6       # ...and 6 columns
 MAX_GRID_CELL = 6       # longest text allowed inside a grid cell (the cells are small)
@@ -67,6 +67,20 @@ def clean_grid(rows):
     return table                                # an all-empty table is allowed: a table is often drawn empty first and filled with change
 
 
+def clean_target(draw):
+    # which item an action aims at: a grid cell (row + col) or item number "at" of the latest row or stack. None = not valid
+    r, c = draw.get("row"), draw.get("col")
+    if r is not None or c is not None:          # aimed at a grid cell: both must be real whole numbers in range
+        if (isinstance(r, bool) or not isinstance(r, int) or not 0 <= r < MAX_GRID_ROWS
+                or isinstance(c, bool) or not isinstance(c, int) or not 0 <= c < MAX_GRID_COLS):
+            return None
+        return {"at": None, "row": r, "col": c}
+    at = draw.get("at")
+    if isinstance(at, bool) or not isinstance(at, int) or not 0 <= at < MAX_ROW:
+        return None
+    return {"at": at, "row": None, "col": None}
+
+
 def check_draw(draw):
     # returns a clean drawing, or None if anything is wrong
     if isinstance(draw, str):                   # the small model sometimes sends the drawing as JSON text: read it, then check it as usual
@@ -81,6 +95,13 @@ def check_draw(draw):
         return None
     arrow = draw.get("arrow") is True           # arrow only if it is exactly true
     show_index = draw.get("index") is True and action == "row"   # index numbers: rows only, exactly true
+    title = clip(draw.get("title", ""), MAX_LABEL) if action in ("stack", "row", "grid") else ""   # optional name above a structure
+    if action == "highlight":                   # mark ONE item (a grid cell, or item "at" of the latest row or stack)
+        target = clean_target(draw)
+        if target is None:
+            return None
+        return {"action": "highlight", "labels": [], "at": target["at"], "row": target["row"], "col": target["col"],
+                "arrow": False, "index": False}
     if action == "box":
         label = clip(draw.get("label", ""), MAX_LABEL)
         if label == "":
@@ -90,7 +111,7 @@ def check_draw(draw):
         table = clean_grid(draw.get("labels"))
         if table is None:
             return None
-        return {"action": "grid", "labels": table, "arrow": False, "index": False}   # labels = list of rows
+        return {"action": "grid", "labels": table, "arrow": False, "index": False, "title": title}   # labels = list of rows
     if action == "change":                      # change ONE item of the latest row or stack, or ONE cell of the grid
         label = clip(draw.get("label", ""), MAX_LABEL)
         if label == "":
@@ -124,7 +145,7 @@ def check_draw(draw):
         arrow = False                           # a row never gets an arrow
     if len(labels) == 0:
         return None
-    return {"action": action, "labels": labels, "arrow": arrow, "index": show_index}
+    return {"action": action, "labels": labels, "arrow": arrow, "index": show_index, "title": title}
 
 
 # ---------- 2. BOX: one box. level 0 = on the floor, level 1 = on top of that ----------
@@ -168,6 +189,11 @@ def make_grid(table):
                       "w": round(cell_w), "h": round(cell_h), "label": table[r][c], "index": None}
                      for c in range(cols)])
     return grid
+
+
+# ---------- 4c. TITLE: the name of a structure, written just above it ----------
+def make_title(text, center_x, y):
+    return {"kind": "title", "x": round(center_x), "y": round(max(y, 10)), "label": text}   # never above the top edge
 
 
 # ---------- 5. ARROW: from the previous column to this one, at floor-box height ----------
@@ -268,7 +294,7 @@ def layout(draws, slots=None):
     row_y = slots.get("row_y", ROW_Y)
     dy = slots.get("stack_dy", 0)
     clean = [check_draw(d) for d in draws]
-    columns = sum(1 for d in clean if d is not None and d["action"] not in ("row", "cycle", "types", "change", "grid"))
+    columns = sum(1 for d in clean if d is not None and d["action"] not in ("row", "cycle", "types", "change", "grid", "highlight"))
     col_w = min(200, CANVAS_W / max(columns, 1))        # width of one column
     box_w = min(col_w - 50, 160)                        # leaves room between columns for arrows
     start_x = (CANVAS_W - col_w * columns) / 2          # centers all columns
