@@ -41,6 +41,7 @@ def make_pages(draws):
     pages = [[]]                # each page is a list of sentence numbers
     columns = 0                 # boxes/stacks on the current page
     has_row = False             # is the top band already used on the current page?
+    row_len = 0                 # cells in the current page's row (a row of the SAME size is updated in place, no new board)
     has_cycle = False           # a cycle fills the whole board by itself
     for i, d in enumerate(draws):
         clean = check_draw(d)   # same check the layout uses, so both agree
@@ -51,7 +52,7 @@ def make_pages(draws):
         board_empty = (columns == 0 and not has_row and not has_cycle)
         # a new board is needed if this drawing would not fit on the current one
         needs_new = (
-            (is_row and has_row)
+            (is_row and has_row and len(clean["labels"]) != row_len)   # same-size row: no new board, its cells just change
             or (is_column and columns >= MAX_COLUMNS)
             or (is_cycle and not board_empty)       # a cycle needs a clean board
             or (action is not None and has_cycle)   # nothing shares a board with a cycle
@@ -64,6 +65,7 @@ def make_pages(draws):
         pages[-1].append(i)
         if is_row:
             has_row = True      # rows live in the top band, so they never fight with columns
+            row_len = len(clean["labels"])
         if is_column:
             columns = columns + 1
         if is_cycle:

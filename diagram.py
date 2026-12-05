@@ -9,7 +9,7 @@ import random           # for the random up/down choice of the board slots
 
 CANVAS_W = 900          # canvas size (the browser scales it to fit the screen)
 CANVAS_H = 420
-ACTIONS = ["box", "stack", "row", "cycle", "types"]   # every drawing action the browser knows
+ACTIONS = ["box", "stack", "row", "cycle", "types", "change"]   # every drawing action the browser knows
 MAX_TYPES = 5           # a types drawing has at most 5 children (more would be too narrow: use a second board)
 MIN_TYPES = 2           # one parent with fewer than 2 children is not "types"
 TYPES_PARENT_W = 200    # width of the parent box on top
@@ -61,6 +61,12 @@ def check_draw(draw):
         if label == "":
             return None
         return {"action": "box", "labels": [label], "arrow": arrow}
+    if action == "change":                      # change ONE item of the latest row or stack
+        label = clip(draw.get("label", ""), MAX_LABEL)
+        at = draw.get("at")
+        if label == "" or isinstance(at, bool) or not isinstance(at, int) or not 0 <= at < MAX_ROW:
+            return None
+        return {"action": "change", "labels": [label], "at": at, "arrow": False, "index": False}
     if action == "types":                       # one parent box with its types below it
         parent = clip(draw.get("label", ""), MAX_LABEL)
         kids = clean_labels(draw.get("labels"), MAX_LABEL, MAX_TYPES)
@@ -208,17 +214,30 @@ def layout(draws, slots=None):
     row_y = slots.get("row_y", ROW_Y)
     dy = slots.get("stack_dy", 0)
     clean = [check_draw(d) for d in draws]
-    columns = sum(1 for d in clean if d is not None and d["action"] not in ("row", "cycle", "types"))
+    columns = sum(1 for d in clean if d is not None and d["action"] not in ("row", "cycle", "types", "change"))
     col_w = min(200, CANVAS_W / max(columns, 1))        # width of one column
     box_w = min(col_w - 50, 160)                        # leaves room between columns for arrows
     start_x = (CANVAS_W - col_w * columns) / 2          # centers all columns
     result = []
     column = 0
     prev_center = None                                  # center of the last drawn column
-    row_drawn = False
+    row_cells = None                                    # the row on this board (None = no row yet)
+    current = {}                                        # what each row cell says right now: (x, y) -> text
+    groups = []                                         # every row, stack and box on this board, in order
     for d in clean:
         if d is None:
             result.append([])                           # this sentence draws nothing
+            continue
+        if d["action"] == "change":                     # only ONE item changes, nothing is redrawn
+            fits = [g for g in groups if d["at"] < len(g)]          # groups that have an item number "at"
+            real = [g for g in fits if len(g) > 1]                  # prefer a real row or stack over a lone box
+            pick = (real or fits)[-1:]                              # the latest one (or nothing)
+            if pick:
+                target = pick[0][d["at"]]               # the item's place on the board (x and y)
+                current[(target["x"], target["y"])] = d["labels"][0]   # remember the new text (a later row compares with it)
+                result.append([{"kind": "update", "x": target["x"], "y": target["y"], "label": d["labels"][0]}])
+            else:
+                result.append([])                       # nothing to change on this board
             continue
         if d["action"] == "types":
             result.append(make_types(d["labels"]))      # types fill their own board, like a cycle
@@ -229,11 +248,21 @@ def layout(draws, slots=None):
             prev_center = None                          # no straight arrow from or to a cycle
             continue
         if d["action"] == "row":
-            if row_drawn:                               # only one row per lesson
-                result.append([])
+            if row_cells is not None:                   # a row is already on the board
+                ops = []
+                if len(d["labels"]) == len(row_cells):  # same size: only the cells that differ change, nothing is redrawn
+                    for cell, new in zip(row_cells, d["labels"]):
+                        if current[(cell["x"], cell["y"])] != new:
+                            ops.append({"kind": "update", "x": cell["x"], "y": cell["y"], "label": new})
+                            current[(cell["x"], cell["y"])] = new
+                result.append(ops)
             else:
-                result.append(make_row(d["labels"], d["index"], row_y))
-                row_drawn = True
+                cells = make_row(d["labels"], d["index"], row_y)
+                result.append(cells)
+                groups.append(cells)                    # a later change can aim at one of these cells
+                row_cells = cells
+                for cell in cells:
+                    current[(cell["x"], cell["y"])] = cell["label"]
             prev_center = None                          # a row is not a column: no arrow from it
             continue
         center_x = start_x + col_w * (column + 0.5)
@@ -246,6 +275,7 @@ def layout(draws, slots=None):
         else:
             shapes.extend(make_stack(d["labels"], center_x, box_w, dy))
         result.append(shapes)
+        groups.append([s for s in shapes if s["kind"] == "box"])   # the boxes of this column (first = top)
         prev_center = center_x
     return result
 

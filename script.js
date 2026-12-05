@@ -27,6 +27,8 @@ function resetCanvas() {
 function drawBox(shape) {
   const g = document.createElementNS(SVG_NS, "g");       // g = a group: box and label move together
   g.setAttribute("class", "shape");                      // the "shape" CSS class makes it pop in
+  g.dataset.x = shape.x;                                 // remember the place, so a later "update" can find this box
+  g.dataset.y = shape.y;
 
   const rect = document.createElementNS(SVG_NS, "rect");
   rect.setAttribute("x", shape.x);
@@ -83,6 +85,8 @@ function drawCurve(shape) {
 function drawCell(shape) {
   const g = document.createElementNS(SVG_NS, "g");
   g.setAttribute("class", "shape");
+  g.dataset.x = shape.x;                              // remember the place, so a later "update" can find this cell
+  g.dataset.y = shape.y;
 
   const rect = document.createElementNS(SVG_NS, "rect");
   rect.setAttribute("x", shape.x);
@@ -140,6 +144,29 @@ function removePicture(g, board) {
   }, 300);
 }
 
+// change the text of ONE box or cell that is already on the board (nothing else is redrawn)
+function updateShape(shape) {
+  let target = null;
+  canvas.querySelectorAll("g.shape").forEach(function (g) {
+    if (g.dataset.x === String(shape.x) && g.dataset.y === String(shape.y)) target = g;   // same place = same item
+  });
+  if (!target) return;                                   // that item is not on the board: do nothing
+  const label = target.querySelector("text:not(.index)");   // the value, not the small index number
+  const rect = target.querySelector("rect");
+  if (!label || !rect) return;
+  label.style.transition = "opacity 0.25s";
+  rect.style.transition = "fill 0.3s";
+  label.style.opacity = "0";                             // the old value fades out
+  rect.style.fill = "#ffe08a";                           // the box lights up (yellow) while it changes
+  setTimeout(function () {
+    label.textContent = shape.label;                     // swap the text while it is invisible
+    label.style.opacity = "1";                           // the new value fades in
+  }, 250);
+  setTimeout(function () {
+    rect.style.fill = "";                                // back to the normal color
+  }, 1200);
+}
+
 // draw a list of shapes one by one (so a stack builds up like books)
 function drawShapes(shapes, run) {
   if (shapes.length === 0) return;                    // nothing to draw in this sentence
@@ -150,6 +177,8 @@ function drawShapes(shapes, run) {
       if (run !== currentRun || board !== boardId) return;   // new lesson or wiped board: don't draw
       if (shape.kind === "arrow") {
         drawArrow(shape);
+      } else if (shape.kind === "update") {
+        updateShape(shape);
       } else if (shape.kind === "curve") {
         drawCurve(shape);
       } else if (shape.kind === "cell") {
