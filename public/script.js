@@ -7,6 +7,11 @@ const screenBox = document.querySelector(".screen");  // the screen area (gets t
 const canvas = document.getElementById("canvas");     // the whiteboard (an SVG)
 const SVG_NS = "http://www.w3.org/2000/svg";          // SVG elements need this "address" to be created
 
+// where the server lives: on your computer (file or localhost page) it is uvicorn on port 8000; on Vercel it is the same site
+const API = (location.protocol === "file:" || location.hostname === "127.0.0.1" || location.hostname === "localhost")
+  ? "http://127.0.0.1:8000"
+  : "";
+
 
 // =====================================================
 // 1a. CANVAS: the whiteboard. Python decides WHERE, these functions only draw.
@@ -572,7 +577,7 @@ async function sendQuestion() {
   try {
     // ask the server; encodeURIComponent makes the question safe for an address
     const response = await fetch(
-      "http://127.0.0.1:8000/lesson?question=" + encodeURIComponent(q)
+      API + "/lesson?question=" + encodeURIComponent(q)
     );
     const data = await response.json(); // turn the JSON text into a JS object
     if (data.mode === "lesson" && data.beats) {

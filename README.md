@@ -41,7 +41,7 @@ The AI only suggests. Python checks every answer (`clean_lines`, `check_draw`, `
    ```
    uvicorn server:app --reload
    ```
-4. Open `index.html` in the browser (the page calls the server at `http://127.0.0.1:8000`).
+4. Open `public/index.html` in the browser (the page calls the server at `http://127.0.0.1:8000`).
 
 Notes: the voice uses the browser's built-in speech voices, so it sounds different on different
 computers. The Fredoka font is loaded from Google Fonts and needs internet. Never upload your `.env`.
